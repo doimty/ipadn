@@ -36,7 +36,7 @@ enum SAPRuntimeError: Error, LocalizedError, Equatable {
     /// iPadn: a short, credential-free form of the JavaScript error for the diagnostics log.
     /// URLs are cut to their last path component; only runtime-start failures reach this.
     /// Identifies the bundled SAP runtime variant in diagnostics.
-    static let runtimeTag = "mem240-v9"
+    static let runtimeTag = "safeheap-v10"
 
     static func sanitizedDetail(_ error: Error) -> String? {
         let ns = error as NSError
