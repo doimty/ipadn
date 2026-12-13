@@ -35,6 +35,9 @@ enum SAPRuntimeError: Error, LocalizedError, Equatable {
 
     /// iPadn: a short, credential-free form of the JavaScript error for the diagnostics log.
     /// URLs are cut to their last path component; only runtime-start failures reach this.
+    /// Identifies the bundled SAP runtime variant in diagnostics.
+    static let runtimeTag = "ulower-v8"
+
     static func sanitizedDetail(_ error: Error) -> String? {
         let ns = error as NSError
         guard let raw = (ns.userInfo["WKJavaScriptExceptionMessage"] as? String) ?? Optional(ns.localizedDescription),
@@ -44,9 +47,18 @@ enum SAPRuntimeError: Error, LocalizedError, Equatable {
             text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
         }
         text = text.replacingOccurrences(of: "\n", with: " ")
-        // Keep the head (where it failed) and the tail (the wrapped emulator error).
-        guard text.count > 900 else { return text }
-        return String(text.prefix(360)) + " … " + String(text.suffix(520))
+        // Drop the JavaScript/wasm stack frames so the wrapped emulator error (%w) survives.
+        if let regex = try? NSRegularExpression(pattern: "\\s\\S*(wasm-function\\[|@\\[wasm code\\]|@\\[native code\\]|wasm_exec\\.js:)"),
+           let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+           let range = Range(match.range, in: text) {
+            text = String(text[..<range.lowerBound]) + " [stack omitted]"
+        }
+        // Long hex dumps carry little; keep their first bytes.
+        if let regex = try? NSRegularExpression(pattern: "(stack-window=[0-9a-fA-F ]{0,47})[0-9a-fA-F ]+") {
+            text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "$1…")
+        }
+        guard text.count > 1800 else { return text }
+        return String(text.prefix(700)) + " … " + String(text.suffix(1000))
     }
 
     static func classify(_ error: Error, stage: Int) -> SAPRuntimeError {
@@ -385,7 +397,7 @@ final class SAPSigner: NSObject, ObservableObject, WKNavigationDelegate, WKScrip
                 }
                 let classified = SAPRuntimeError.classify(error, stage: stageIndex)
                 InstallLog.shared.add("sap: " + classified.diagnosticCode)
-                if let detail = SAPRuntimeError.sanitizedDetail(error) { InstallLog.shared.add("sap-detail: " + detail) }
+                if let detail = SAPRuntimeError.sanitizedDetail(error) { InstallLog.shared.add("sap-detail[\(SAPRuntimeError.runtimeTag)]: " + detail) }
                 throw classified
             }
             try checkActive(id)
