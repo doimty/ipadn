@@ -240,9 +240,13 @@ struct TabBarGlassInstaller: UIViewRepresentable {
         /// iPadn: pull the system items in from the bar edges so they sit evenly inside the capsule
         /// instead of spreading across the full width (edge items used to touch the capsule rim).
         private var fittedWidth: CGFloat = -1
+        /// Gap between the capsule rim and the selection lens, the same on every side.
+        static let lensInset: CGFloat = 4
+        /// Capsule inset from the screen edges; larger = items sit closer together.
+        static let sideInset: CGFloat = 24
         private func fitItems(in bar: UITabBar) {
             let count = max(1, bar.items?.count ?? 0)
-            let itemWidth = floor((glass.frame.width - 12) / CGFloat(count))
+            let itemWidth = floor((glass.frame.width - 2 * Self.lensInset) / CGFloat(count))
             guard itemWidth > 0, abs(itemWidth - fittedWidth) > 0.5 else { return }
             fittedWidth = itemWidth
             bar.itemPositioning = .centered
@@ -265,8 +269,8 @@ struct TabBarGlassInstaller: UIViewRepresentable {
             // iPadn: the capsule wraps icon + label with breathing room (iOS 26 proportions),
             // so it grows past the 49pt item area: ~6pt above the bar and into the home-indicator inset.
             let height = min(64, bounds.height + 14)
-            glass.frame = CGRect(x: 16, y: bounds.midY - height / 2,
-                                 width: max(0, bounds.width - 32), height: height)
+            glass.frame = CGRect(x: Self.sideInset, y: bounds.midY - height / 2,
+                                 width: max(0, bounds.width - 2 * Self.sideInset), height: height)
             layer.shadowPath = GlassShape.capsule.path(in: glass.frame)
 
             guard let bar = superview as? UITabBar, !glass.frame.isEmpty else {
@@ -274,20 +278,17 @@ struct TabBarGlassInstaller: UIViewRepresentable {
                 return
             }
             fitItems(in: bar)
-            let buttons = bar.subviews.compactMap { $0 as? UIControl }
-                .filter { String(describing: type(of: $0)).contains("TabBarButton") }
-                .sorted { $0.frame.minX < $1.frame.minX }
-            guard buttons.indices.contains(selectedIndex), !buttons[selectedIndex].frame.isEmpty else {
+            // iPadn: place the lens by slot, not by the system button frame, so every tab
+            // (edges included) gets the same lens size and the same gap to the rim.
+            let count = max(1, bar.items?.count ?? 0)
+            guard (0..<count).contains(selectedIndex) else {
                 lens.isHidden = true
                 return
             }
-
-            let button = convert(buttons[selectedIndex].frame, from: bar)
-            // iPadn: keep the lens inside the capsule with a 4pt inset on every side.
-            let track = glass.frame.insetBy(dx: 4, dy: 4)
-            let width = min(max(button.width - 4, 64), track.width)
-            let x = min(max(button.midX - width / 2, track.minX), track.maxX - width)
-            let target = CGRect(x: x, y: track.minY, width: width, height: track.height)
+            let track = glass.frame.insetBy(dx: Self.lensInset, dy: Self.lensInset)
+            let slot = track.width / CGFloat(count)
+            let target = CGRect(x: track.minX + slot * CGFloat(selectedIndex), y: track.minY,
+                                width: slot, height: track.height).integral
             let animate = !lens.isHidden && !lens.frame.isEmpty && !UIAccessibility.isReduceMotionEnabled
                 && !IPadnGlassView.usesThinMaterial
             lens.isHidden = false
