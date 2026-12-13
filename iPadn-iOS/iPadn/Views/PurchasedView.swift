@@ -263,7 +263,7 @@ struct PurchasedView: View {
                 Section { EmptyState(title: "尚未登录", message: "登录后即可查看你获取过的应用。", symbol: "person.crop.circle.badge.checkmark", actionTitle: "登录账号", action: { showLogin = true }) }
             }
         }
-        .navigationDestination(isPresented: $showLogin) { LoginView() }
+        .nbNavigationDestination(isPresented: $showLogin) { LoginView() }
         .sheet(item: $share) { file in ShareSheet(items: [file.url]) }
         .task { await store.ensureOwnedLoaded() }
         .toolPage()
@@ -272,7 +272,7 @@ struct PurchasedView: View {
         .refreshable { if apple.active != nil { await store.refreshOwned() } }
         .task(id: term) {
             // Clearing is instant; typing waits for a short pause.
-            if !term.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+            if !term.isEmpty { try? await Task.compatSleep(for: .milliseconds(250)) }
             guard !Task.isCancelled else { return }
             query = term
         }

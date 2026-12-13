@@ -400,7 +400,7 @@ struct SettingsView: View {
         .compatibleOnChange(of: store.settings.directTranslation) { on in
             guard on, page == .appearance else { return }
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(150))
+                try? await Task.compatSleep(for: .milliseconds(150))
                 guard store.settings.directTranslation else { return }
                 withAnimation { reader.scrollTo("settings.translation.resources", anchor: .bottom) }
             }
@@ -650,7 +650,7 @@ struct AddVersionSourceView: View {
     @State private var source = VersionSource(name: AppText.text("新来源"), urlTemplate: "https://", containerKey: "data", reverse: false)
     @State private var error: String?
     var body: some View {
-        NavigationStack {
+        NBNavigationStack {
             VersionSourceEditor(source: $source)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }

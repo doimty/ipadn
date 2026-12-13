@@ -176,7 +176,7 @@ struct ExternalDownloadPrompt: Identifiable, Equatable {
 
 @MainActor
 final class AccountNavigation: ObservableObject {
-    @Published var path = NavigationPath() {
+    @Published var path = NBNavigationPath() {
         didSet {
             if path.isEmpty {
                 routes.removeAll()
@@ -193,7 +193,7 @@ final class AccountNavigation: ObservableObject {
     }
 
     func setRoutes(_ newRoutes: [AccountRoute]) {
-        var next = NavigationPath()
+        var next = NBNavigationPath()
         for route in newRoutes { next.append(route) }
         routes = newRoutes
         path = next
@@ -201,7 +201,7 @@ final class AccountNavigation: ObservableObject {
 
     func reset() {
         routes.removeAll()
-        if !path.isEmpty { path = NavigationPath() }
+        if !path.isEmpty { path = NBNavigationPath() }
     }
 
     func notePresented(_ route: AccountRoute) {
@@ -931,7 +931,7 @@ final class ToolStore: ObservableObject {
         // does not contend with the floating notice animation or fire redundant network requests.
         accountSyncTask = Task { @MainActor [weak self] in
             if debounce {
-                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                do { try await Task.compatSleep(for: .milliseconds(250)) } catch { return }
             } else {
                 await Task.yield()
             }

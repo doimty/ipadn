@@ -191,7 +191,7 @@ struct InstallationSettingsView: View {
                 if !isImporting { scheduleImportPresentation() }
             }
             .sheet(isPresented: Binding(get: { certificateData != nil }, set: { if !$0 { certificateData = nil; password = "" } })) {
-                NavigationStack {
+                NBNavigationStack {
                     Form {
                         Section { SecureField("证书密码（可留空）", text: $password) } footer: {
                             Text("证书仅保存在这台设备上。")
@@ -274,7 +274,7 @@ struct InstallationSettingsView: View {
         Task {
             // The spinner stays until Settings opens with the profile (the app
             // leaves the screen) or a few seconds pass.
-            defer { busy = false; Task { try? await Task.sleep(for: .seconds(8)); if working == .profile { working = nil } } }
+            defer { busy = false; Task { try? await Task.compatSleep(for: .seconds(8)); if working == .profile { working = nil } } }
             do {
                 guard let profile = try await Task.detached(priority: .userInitiated, operation: {
                     try InstallationCertificate.localProfile()
@@ -420,7 +420,7 @@ private struct PairingGuideView: View {
         }
     }
     var body: some View {
-        NavigationStack {
+        NBNavigationStack {
             Form {
                 Section {
                     guideRow(1, "打开「设置」前往开发者模式", "点右上角「打开设置」会打开本应用设置页，请点左上角「< 设置」返回首页 ›「隐私与安全性」›「开发者模式」› 选「iPadn」")

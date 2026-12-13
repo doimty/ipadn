@@ -424,7 +424,7 @@ struct ExistingAccountVerificationView: View {
     @State private var sent = false
 
     var body: some View {
-        NavigationStack {
+        NBNavigationStack {
             ScrollView {
                 VerificationStep(account: accountID, code: $code, busy: busy, issue: issue,
                                  submitTitle: AppText.text("验证并继续"), sent: sent, resend: requestCode, submit: verify)

@@ -293,7 +293,7 @@ struct DownloadsView: View {
                 .onAppear { presentedShareURL = file.url }
         }
         .sheet(item: $inspecting, onDismiss: flushPackageNavigation) { item in
-            NavigationStack {
+            NBNavigationStack {
                 if let job = manager.jobs.first(where: { $0.id == item.id }) {
                     Form {
                         Section { AppRow(app: packageDisplayApp(job)); TaskStatusPill(status: job.status) }
@@ -382,7 +382,7 @@ struct DownloadsView: View {
             }
         }
         .sheet(item: $inspectingPackage) { target in
-            NavigationStack {
+            NBNavigationStack {
                 PackageInfoView(file: target.file, job: target.job)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -1097,7 +1097,7 @@ struct DownloadsView: View {
 
     private func tfTaskDetailSheet(_ item: TFProductItem) -> some View {
         let record = packages.attempts(url: item.fileURL).first
-        return NavigationStack {
+        return NBNavigationStack {
             Form {
                 Section {
                     HStack(spacing: 14) {
@@ -1704,7 +1704,7 @@ struct DownloadTaskRow: View {
         }
         .task(id: celebrating) {
             guard celebrating else { return }
-            try? await Task.sleep(for: .milliseconds(1100))
+            try? await Task.compatSleep(for: .milliseconds(1100))
             guard !Task.isCancelled else { return }
             celebrating = false
         }
