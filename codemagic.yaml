@@ -29,6 +29,11 @@ workflows:
           grep -E "error:" build/xcodebuild.log | sort -u > build/errors.txt || true
           echo "errors: $(wc -l < build/errors.txt)"
           head -c 60000 build/errors.txt
+          # iOS 15 guard: Swift 5 mode only warns about unavailable conformances (e.g. Optional: ToolbarContent),
+          # which then crash at runtime on iOS 15. Treat them as errors.
+          if grep -E "warning: .*(is only available in iOS (1[6-9]|2[0-9])|only available in iOS (1[6-9]|2[0-9]))" build/xcodebuild.log | grep -v "/Vendor/" | sort -u > build/availability.txt && [ -s build/availability.txt ]; then
+            echo "--- availability warnings (fail):"; cat build/availability.txt; [ $status -eq 0 ] && status=65
+          fi
           exit $status
       - name: Package
         working_directory: iPadn-iOS
