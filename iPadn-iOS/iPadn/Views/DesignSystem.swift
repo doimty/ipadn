@@ -73,6 +73,18 @@ struct TintedSwitchToggleStyle: ToggleStyle {
     }
 }
 
+private struct ActionCapsuleBackground: View {
+    let filled: Bool
+
+    var body: some View {
+        if filled {
+            Capsule().fill(UX.tint)
+        } else {
+            Color.clear.liquidGlassCapsule()
+        }
+    }
+}
+
 private struct CapsuleAppearanceModifier: ViewModifier {
     let filled: Bool
     let pressed: Bool
@@ -93,10 +105,11 @@ private struct CapsuleAppearanceModifier: ViewModifier {
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(filled ? UX.onAccent : UX.tint)
             .padding(.horizontal, 16).frame(minWidth: 74, minHeight: 30)
-            .background(filled ? AnyShapeStyle(UX.tint) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Capsule())
+            .background { ActionCapsuleBackground(filled: filled) }
             .opacity(managesPressAndEnabled ? (down ? pressOpacity : enabled || suppressesPress ? 1 : 0.4) : 1)
             .scaleEffect(managesPressAndEnabled && down && !reduceMotion ? pressScale : 1)
             .animation(managesPressAndEnabled && !reduceMotion ? .compatibleSnappy(duration: 0.14) : nil, value: down)
+            .frame(minHeight: 44)
             .contentShape(Capsule())
     }
 }
@@ -416,8 +429,7 @@ struct AppStoreActionButton: View {
         let showPill = !circular && !cloud
         ZStack {
             ZStack {
-                Capsule()
-                    .fill(activeFilled ? AnyShapeStyle(UX.tint) : AnyShapeStyle(Color(.tertiarySystemFill)))
+                ActionCapsuleBackground(filled: activeFilled)
                     .opacity(showPill ? 1 : 0)
                     .animation(
                         reduceMotion
@@ -467,6 +479,7 @@ struct AppStoreActionButton: View {
                         CompletionRing(outerPadding: 0)
                     } else if processingRing {
                         SpinningRing(outerPadding: 0)
+                            .liquidGlassCapsule(tint: UX.tint.opacity(0.18), interactive: true)
                     } else {
                         ProgressRing(
                             progress: ringProgress,
@@ -475,6 +488,7 @@ struct AppStoreActionButton: View {
                             size: ringSize,
                             outerPadding: 0
                         )
+                        .liquidGlassCapsule(tint: UX.tint.opacity(0.18), interactive: true)
                     }
                 }
                 .transition(
@@ -513,7 +527,7 @@ struct AppStoreActionButton: View {
                     if size.height > 0, abs(nextHeight - pillHeight) > 0.5 { pillHeight = nextHeight }
                 }
         }
-        .frame(minWidth: slotMinWidth, minHeight: 36, alignment: alignment)
+        .frame(minWidth: slotMinWidth, minHeight: 44, alignment: alignment)
         .animation(morphAnimation, value: slotMinWidth)
         .contentShape(Rectangle())
         .onAppear { syncCachedCapsule(phase) }

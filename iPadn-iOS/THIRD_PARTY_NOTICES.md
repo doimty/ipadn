@@ -50,3 +50,7 @@ Apple 的 StoreAgent 等运行文件不包含在仓库或 IPA 中，由应用在
 ## NavigationBackport（iOS 15 兼容分支）
 
 `iPadn/Vendor/NavigationBackport/` 来自 [johnpatrickmorgan/NavigationBackport](https://github.com/johnpatrickmorgan/NavigationBackport)（commit 540d823），MIT 许可证，原文见同目录 `LICENSE-NavigationBackport.txt`。用于在 iOS 15 上以 `NavigationView` 提供与 `NavigationStack`/`NavigationPath` 等价的路径导航；iOS 16 及以上仍走系统 `NavigationStack`。
+
+## LiquidGlass（液态玻璃，iOS 15 兼容分支）
+
+`iPadn/Vendor/LiquidGlass/` 中的 7 个文件改编自 [valzevul/Telegram-iOS](https://github.com/valzevul/Telegram-iOS)（Telegram iOS 2025 竞赛作品，commit b0ff7b0，`submodules/TelegramUI/Components/LiquidGlass/Sources/`）。Telegram for iOS 以 GNU GPL v2 或更高版本授权（见 https://telegram.org/apps ），该 fork 未另附许可证文件，按衍生作品沿用 GPL-2.0-or-later，与本项目许可证一致。版权归 Telegram 及原作者所有。iPadn 的修改：去掉 Metal 后端与 Telegram Display/AsyncDisplayKit/MetalEngine 依赖，仅保留 CABackdropLayer 与 UIVisualEffectView 两条路径。
