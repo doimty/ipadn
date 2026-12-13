@@ -46,3 +46,7 @@ Apple 的 StoreAgent 等运行文件不包含在仓库或 IPA 中，由应用在
 `RevealInteraction.swift` 的原生手势识别器同时参考该提交的 [ItemListRevealTouchGestureRecognizer.swift](https://github.com/TelegramMessenger/Telegram-iOS/blob/24638bc69bd083981b178dd1e7f921eebbf7fc46/submodules/ItemListUI/Sources/ItemListRevealTouchGestureRecognizer.swift)，按本应用的 SwiftUI 列表宿主适配横向识别、纵向让行、速度采样、按钮点击与取消处理，遵循相同许可证。
 
 本仓库不包含 Apple 账号凭据、验证码、签名证书或私钥。
+
+## NavigationBackport（iOS 15 兼容分支）
+
+`iPadn/Vendor/NavigationBackport/` 来自 [johnpatrickmorgan/NavigationBackport](https://github.com/johnpatrickmorgan/NavigationBackport)（commit 540d823），MIT 许可证，原文见同目录 `LICENSE-NavigationBackport.txt`。用于在 iOS 15 上以 `NavigationView` 提供与 `NavigationStack`/`NavigationPath` 等价的路径导航；iOS 16 及以上仍走系统 `NavigationStack`。
