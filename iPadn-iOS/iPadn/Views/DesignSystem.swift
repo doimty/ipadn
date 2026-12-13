@@ -822,13 +822,13 @@ private struct ScrolledUnderBarModifier: ViewModifier {
 extension View {
     /// Sets `shown` once `active` has lasted a moment and clears it as soon
     /// as it ends, so quick work (a cache hit) never flashes a spinner.
-    func revealAfterDelay(_ active: Bool, into shown: Binding<Bool>, delay: Duration = .milliseconds(300)) -> some View {
+    func revealAfterDelay(_ active: Bool, into shown: Binding<Bool>, delay: CompatDuration = .milliseconds(300)) -> some View {
         task(id: active) {
             guard active else {
                 if shown.wrappedValue { withAnimation(.easeOut(duration: 0.15)) { shown.wrappedValue = false } }
                 return
             }
-            try? await Task.sleep(for: delay)
+            try? await Task.compatSleep(for: delay)
             guard !Task.isCancelled else { return }
             withAnimation(.easeIn(duration: 0.15)) { shown.wrappedValue = true }
         }
@@ -1303,8 +1303,8 @@ struct VerificationCodeField: View {
 
 struct ToolPageStyle: ViewModifier {
     func body(content: Content) -> some View {
-        content.listStyle(.insetGrouped).scrollContentBackground(.hidden)
-            .background(Color(.systemGroupedBackground)).scrollDismissesKeyboard(.interactively)
+        content.listStyle(.insetGrouped).compatScrollContentBackgroundHidden()
+            .background(Color(.systemGroupedBackground)).compatScrollDismissesKeyboardInteractively()
             .compatibleListSectionSpacing(20)
             .compatibleVerticalContentMargin(.bottom, 20)
     }
@@ -1351,9 +1351,9 @@ struct MarqueeText: View {
                 offset = 0
                 guard overflow > 1, !reduceMotion else { return }
                 do {
-                    try await Task.sleep(for: .milliseconds(900))
+                    try await Task.compatSleep(for: .milliseconds(900))
                     withAnimation(.easeInOut(duration: max(0.8, Double(overflow) / 35))) { offset = -overflow - 14 }
-                    try await Task.sleep(for: .milliseconds(Int(max(0.8, Double(overflow) / 35) * 1000) + 1200))
+                    try await Task.compatSleep(for: .milliseconds(Int(max(0.8, Double(overflow) / 35) * 1000) + 1200))
                     withAnimation(.easeInOut(duration: 0.45)) { offset = 0 }
                 } catch { offset = 0 }
             }
@@ -1391,7 +1391,7 @@ extension Animation {
 extension View {
     @ViewBuilder func compatibleSymbolReplacement() -> some View {
         if #available(iOS 17, *) { contentTransition(.symbolEffect(.replace)) }
-        else { contentTransition(.opacity) }
+        else { compatContentTransitionOpacity() }
     }
     @ViewBuilder func compatibleSelectionFeedback<T: Equatable>(trigger: T) -> some View {
         if #available(iOS 17, *) { sensoryFeedback(.selection, trigger: trigger) }
@@ -1529,7 +1529,7 @@ extension View {
         if #available(iOS 17, *) {
             navigationDestination(item: item, destination: destination)
         } else {
-            navigationDestination(isPresented: Binding(
+            nbNavigationDestination(isPresented: Binding(
                 get: { item.wrappedValue != nil },
                 set: { if !$0 { item.wrappedValue = nil } }
             )) {
@@ -1550,12 +1550,11 @@ extension View {
 
     /// Digits roll down as a countdown ticks, like Telegram's undo timer.
     @ViewBuilder func compatibleCountdownTransition() -> some View {
-        if #available(iOS 17, *) { contentTransition(.numericText(countsDown: true)) }
-        else { contentTransition(.numericText()) }
+        compatContentTransitionNumeric(countsDown: true)
     }
 
     @ViewBuilder func compatibleNumericTransition() -> some View {
-        contentTransition(.numericText())
+        compatContentTransitionNumeric()
     }
 
     @ViewBuilder func compatibleBounce(trigger: some Equatable) -> some View {
@@ -1574,10 +1573,31 @@ extension View {
     }
 }
 
+struct ChipFlow<Content: View>: View {
+    private let spacing: CGFloat
+    private let content: Content
+
+    init(spacing: CGFloat = 8, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        if #available(iOS 16, *) {
+            ChipFlowLayout(spacing: spacing) { content }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: spacing) { content }
+            }
+        }
+    }
+}
+
 /// Places views left to right and wraps to a new line when one doesn't fit,
 /// like tags (recent searches).
-struct ChipFlow: Layout {
-    var spacing: CGFloat = 8
+@available(iOS 16.0, *)
+private struct ChipFlowLayout: Layout {
+    let spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
@@ -1654,15 +1674,26 @@ struct MenuChip: UIViewRepresentable {
         let host = UIHostingController(rootView: Label(title: title, symbol: symbol))
         host.view.backgroundColor = .clear
         host.view.isUserInteractionEnabled = false
-        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         context.coordinator.host = host
         let view = TactileContainerView()
         view.backgroundColor = .clear
         view.onPressChange = { [weak coordinator = context.coordinator] down in
             coordinator?.setPressed(down)
         }
-        host.view.frame = view.bounds
         view.addSubview(host.view)
+        if #available(iOS 16, *) {
+            host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            host.view.frame = view.bounds
+        } else {
+            // Let the hosted label size the container before representables support sizeThatFits.
+            host.view.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                host.view.topAnchor.constraint(equalTo: view.topAnchor),
+                host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            ])
+        }
         view.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
         view.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped)))
         view.isAccessibilityElement = true
@@ -1686,6 +1717,7 @@ struct MenuChip: UIViewRepresentable {
         }]
     }
 
+    @available(iOS 16.0, *)
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: TactileContainerView, context: Context) -> CGSize? {
         context.coordinator.host?.sizeThatFits(in: CGSize(width: proposal.width ?? .greatestFiniteMagnitude,
                                                           height: .greatestFiniteMagnitude))

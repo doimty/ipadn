@@ -630,7 +630,7 @@ private final class RevealDriver: NSObject, ObservableObject {
         guard blocksPress else { return }
         pressReset?.cancel()
         pressReset = Task { @MainActor [weak self] in
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            do { try await Task.compatSleep(for: .milliseconds(300)) } catch { return }
             self?.blocksPress = false
         }
     }
@@ -747,6 +747,22 @@ private struct RevealPreviewShape: Shape {
         let clampedInset = min(max(0, verticalInset), max(0, rect.height / 2))
         return CompatibleCardShape(top: top, bottom: bottom)
             .path(in: rect.insetBy(dx: 0, dy: clampedInset))
+    }
+}
+
+private extension View {
+    @ViewBuilder func compatAccessibilityActions(_ actions: [RevealAction], perform: @escaping (RevealAction) -> Void) -> some View {
+        if #available(iOS 16, *) {
+            accessibilityActions {
+                ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
+                    Button(item.title) { perform(item) }
+                }
+            }
+        } else {
+            actions.reduce(AnyView(self)) { view, item in
+                AnyView(view.accessibilityAction(named: Text(item.title)) { perform(item) })
+            }
+        }
     }
 }
 
@@ -932,11 +948,7 @@ private struct RevealDeleteModifier: ViewModifier {
                 RevealCoordinator.shared.clear(id, immediately: true)
                 driver.close(immediately: true)
             }
-            .accessibilityActions {
-                ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
-                    Button(item.title) { if enabled { commit(item) } }
-                }
-            }
+            .compatAccessibilityActions(actions, perform: commit)
     }
     private func actionButton(_ item: RevealAction, frame: RevealDriver.ButtonFrame) -> some View {
         Button(role: item.role) { commit(item) } label: {

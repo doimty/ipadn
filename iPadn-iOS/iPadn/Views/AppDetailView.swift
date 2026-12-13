@@ -439,7 +439,7 @@ struct AppDetailView: View {
         } message: {
             Text("输入 DMG、PKG 或 ZIP 安装包的下载链接。")
         }
-        .navigationDestination(isPresented: $showLogin) {
+        .nbNavigationDestination(isPresented: $showLogin) {
             LoginView(initialAccountID: reauthenticationID, onSignedIn: {
                 reauthenticationID = nil
             })
@@ -1205,7 +1205,7 @@ private struct ScreenshotStrip: View {
             }
             .compatibleHorizontalScrollMargins(margin)
             .compatibleViewAlignedScrolling()
-            .scrollDisabled(placeholders)
+            .compatScrollDisabled(placeholders)
             HStack(spacing: 8) {
                 DeviceGlyph(platform: platform)
                 Text(platform == .iOS ? "iPhone" : platform == .tvOS ? "Apple TV" : platform.title)

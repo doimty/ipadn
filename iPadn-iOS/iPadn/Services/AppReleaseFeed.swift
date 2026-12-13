@@ -63,8 +63,8 @@ enum AppReleaseFeed {
                   page.user == nil, page.password == nil, page.port == nil,
                   page.query == nil, page.fragment == nil else { return }
             let prefix = "/\(AppUpdateService.repository)/releases/tag/"
-            let path = page.path(percentEncoded: true)
-            guard path.hasPrefix(prefix) else { return }
+            guard let path = URLComponents(url: page, resolvingAgainstBaseURL: false)?.percentEncodedPath,
+                  path.hasPrefix(prefix) else { return }
             let tag = String(path.dropFirst(prefix.count))
             let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
             guard version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else { return }

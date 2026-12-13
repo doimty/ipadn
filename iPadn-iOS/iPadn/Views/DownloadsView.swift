@@ -208,7 +208,7 @@ struct DownloadsView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("删除所选", systemImage: "trash", role: .destructive) { askDelete(selection) }
-                        .fontWeight(.semibold)
+                        .compatFontWeight(.semibold)
                         .disabled(selection.isEmpty)
                         .accessibilityIdentifier("downloads.delete-selected")
                 }
@@ -293,64 +293,11 @@ struct DownloadsView: View {
                 .onAppear { presentedShareURL = file.url }
         }
         .sheet(item: $inspecting, onDismiss: flushPackageNavigation) { item in
-            NavigationStack {
+            NBNavigationStack {
                 if let job = manager.jobs.first(where: { $0.id == item.id }) {
-                    Form {
-                        Section { AppRow(app: packageDisplayApp(job)); TaskStatusPill(status: job.status) }
-                        Section("任务信息") {
-                            LabeledContent("客户端") {
-                                HStack(spacing: 6) {
-                                    PlatformGlyph(platform: job.platformLabel, size: 14)
-                                    Text(verbatim: PlatformGlyph.displayName(for: job.platformLabel))
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            LabeledContent("添加时间", value: job.createdAt.formatted(date: .abbreviated, time: .shortened))
-                            TaskSizeRows(job: job, progress: manager.progress(for: job.id))
-                            if let marketing = job.resolvedMarketingVersion {
-                                LabeledContent("商店版本", value: marketing)
-                            }
-                            let packageShort = job.app.version.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !packageShort.isEmpty && packageShort != AppVersion.unknown {
-                                LabeledContent("包内版本", value: packageShort)
-                            }
-                            if let build = job.resolvedBundleVersion {
-                                LabeledContent("构建号", value: build)
-                            }
-                            if let versionID = job.resolvedExternalVersionID {
-                                LabeledContent("商店版本 ID", value: versionID)
-                            }
-                            if let account = job.account { LabeledContent("Apple 账号", value: account) }
-                        }
-                        if let error = job.error { Section("未完成原因") { Text(error).font(.subheadline) } }
-                        if job.status == .completed {
-                            if let file = manager.fileURL(job) {
-                                if job.rawFormat == nil {
-                                    Section {
-                                        PackagePlatformRow(file: file)
-                                        PackageBuildInfoRows(file: file)
-                                        NavigationLink { PackageInfoView(file: file, job: job) } label: {
-                                            Label("安装包信息", systemImage: "info.circle")
-                                        }
-                                        .accessibilityIdentifier("download.package-info")
-                                        if store.settings.proMode {
-                                            NavigationLink { PackageContentsView(file: file) } label: {
-                                                Label("浏览安装包内容", systemImage: "folder")
-                                            }
-                                            .accessibilityIdentifier("download.package-contents")
-                                        }
-                                    }
-                                }
-                                Section { ShareLink(item: file) { Label("导出文件", systemImage: "square.and.arrow.up") } }
-                                if store.settings.proMode {
-                                    decryptSection(job: job, file: file)
-                                }
-                            }
-                        }
-                    }.toolPage().navigationTitle("任务详情").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { inspecting = nil } } }
+                    taskDetailForm(job)
                 }
-            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            }.compatPresentationDetents([.medium, .large]).compatPresentationDragIndicatorVisible()
         }
         .alert("通过链接下载", isPresented: $addLink) {
             TextField("https://…", text: $link).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
@@ -382,7 +329,7 @@ struct DownloadsView: View {
             }
         }
         .sheet(item: $inspectingPackage) { target in
-            NavigationStack {
+            NBNavigationStack {
                 PackageInfoView(file: target.file, job: target.job)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -390,8 +337,8 @@ struct DownloadsView: View {
                         }
                     }
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .compatPresentationDetents([.medium, .large])
+            .compatPresentationDragIndicatorVisible()
         }
         #if canImport(TestFlightKit)
         .sheet(item: $inspectingTFItem, onDismiss: flushPackageNavigation) { item in
@@ -416,6 +363,73 @@ struct DownloadsView: View {
         #endif
         .overlay { if actionBusy { HStack { ProgressView(); Text("正在处理…").font(.subheadline) }.padding(22).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20)).allowsHitTesting(false) } }
     }
+
+    private func taskDetailForm(_ job: DownloadJob) -> some View {
+        Form {
+            Section { AppRow(app: packageDisplayApp(job)); TaskStatusPill(status: job.status) }
+            taskInformationSection(job)
+            if let error = job.error {
+                Section("未完成原因") { Text(error).font(.subheadline) }
+            }
+            if job.status == .completed, let file = manager.fileURL(job) {
+                completedTaskSections(job, file: file)
+            }
+        }
+        .toolPage().navigationTitle("任务详情").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { inspecting = nil } } }
+    }
+
+    private func taskInformationSection(_ job: DownloadJob) -> some View {
+        Section("任务信息") {
+            LabeledContent("客户端") {
+                HStack(spacing: 6) {
+                    PlatformGlyph(platform: job.platformLabel, size: 14)
+                    Text(verbatim: PlatformGlyph.displayName(for: job.platformLabel))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            LabeledContent("添加时间", value: job.createdAt.formatted(date: .abbreviated, time: .shortened))
+            TaskSizeRows(job: job, progress: manager.progress(for: job.id))
+            if let marketing = job.resolvedMarketingVersion {
+                LabeledContent("商店版本", value: marketing)
+            }
+            let packageShort = job.app.version.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !packageShort.isEmpty && packageShort != AppVersion.unknown {
+                LabeledContent("包内版本", value: packageShort)
+            }
+            if let build = job.resolvedBundleVersion {
+                LabeledContent("构建号", value: build)
+            }
+            if let versionID = job.resolvedExternalVersionID {
+                LabeledContent("商店版本 ID", value: versionID)
+            }
+            if let account = job.account { LabeledContent("Apple 账号", value: account) }
+        }
+    }
+
+    @ViewBuilder private func completedTaskSections(_ job: DownloadJob, file: URL) -> some View {
+        if job.rawFormat == nil {
+            Section {
+                PackagePlatformRow(file: file)
+                PackageBuildInfoRows(file: file)
+                NavigationLink { PackageInfoView(file: file, job: job) } label: {
+                    Label("安装包信息", systemImage: "info.circle")
+                }
+                .accessibilityIdentifier("download.package-info")
+                if store.settings.proMode {
+                    NavigationLink { PackageContentsView(file: file) } label: {
+                        Label("浏览安装包内容", systemImage: "folder")
+                    }
+                    .accessibilityIdentifier("download.package-contents")
+                }
+            }
+        }
+        Section { ShareLink(item: file) { Label("导出文件", systemImage: "square.and.arrow.up") } }
+        if store.settings.proMode {
+            decryptSection(job: job, file: file)
+        }
+    }
+
     /// Row-header count: the active filter, then how many have updates.
     private func headerSummary(totalCount: Int, updates: [UUID: StoreApp]) -> String {
         var text = filter == .all ? AppText.text("\(totalCount) 个项目") : AppText.text("\(filter.title) · \(totalCount)")
@@ -1097,7 +1111,7 @@ struct DownloadsView: View {
 
     private func tfTaskDetailSheet(_ item: TFProductItem) -> some View {
         let record = packages.attempts(url: item.fileURL).first
-        return NavigationStack {
+        return NBNavigationStack {
             Form {
                 Section {
                     HStack(spacing: 14) {
@@ -1228,8 +1242,8 @@ struct DownloadsView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .compatPresentationDetents([.medium, .large])
+        .compatPresentationDragIndicatorVisible()
     }
 
     private func tfProductRow(_ item: TFProductItem) -> some View {
@@ -1704,7 +1718,7 @@ struct DownloadTaskRow: View {
         }
         .task(id: celebrating) {
             guard celebrating else { return }
-            try? await Task.sleep(for: .milliseconds(1100))
+            try? await Task.compatSleep(for: .milliseconds(1100))
             guard !Task.isCancelled else { return }
             celebrating = false
         }
@@ -1808,8 +1822,8 @@ private struct AddDownloadSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .compatibleScrollBounce()
-        .presentationDetents([.height(hasActiveJobs ? 380 : 260), .large])
-        .presentationDragIndicator(.visible)
+        .compatPresentationDetents([.height(hasActiveJobs ? 380 : 260), .large])
+        .compatPresentationDragIndicatorVisible()
         .sheet(item: $picker) { kind in
             PackageDocumentPicker { result in
                 picker = nil
