@@ -422,6 +422,14 @@
     currentSigner = new SapSigner(guid, options || {});
     return currentSigner.initialize().catch(error => {
       currentSigner = null;
+      // iPadn: note the Unicorn wasm memory state for diagnostics (prefix, so it survives stack trimming).
+      try {
+        const mem = root.unicornModule && root.unicornModule.wasmMemory;
+        const note = "[uc-mem=" + (mem ? (mem.buffer.byteLength >>> 20) + "MB" : "?") +
+          (root.sapUnicornGrowError ? "; " + root.sapUnicornGrowError : "") + "] ";
+        if (error && typeof error === "object" && typeof error.message === "string") error.message = note + error.message;
+        else error = new Error(note + String(error));
+      } catch (_) {}
       throw error;
     });
   }
