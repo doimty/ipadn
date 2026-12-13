@@ -237,31 +237,91 @@ struct TabBarGlassInstaller: UIViewRepresentable {
 
         required init?(coder: NSCoder) { return nil }
 
-        /// iPadn: pull the system items in from the bar edges so they sit evenly inside the capsule
-        /// instead of spreading across the full width (edge items used to touch the capsule rim).
-        private var fittedWidth: CGFloat = -1
-        /// Gap between the capsule rim and the selection lens, the same on every side.
+        /// Capsule inset from the screen edges (0 = edge to edge, user request 2026-12-13).
+        static let sideInset: CGFloat = 0
+        /// Gap between the capsule rim and the selection lens.
         static let lensInset: CGFloat = 4
-        /// Capsule inset from the screen edges; larger = items sit closer together.
-        static let sideInset: CGFloat = 24
-        private func fitItems(in bar: UITabBar) {
-            let count = max(1, bar.items?.count ?? 0)
-            let itemWidth = floor((glass.frame.width - 2 * Self.lensInset) / CGFloat(count))
-            guard itemWidth > 0, abs(itemWidth - fittedWidth) > 0.5 else { return }
-            fittedWidth = itemWidth
-            bar.itemPositioning = .centered
-            bar.itemWidth = itemWidth
-            bar.itemSpacing = 0
-            // A UITabBarAppearance overrides the bar's own positioning properties.
-            for appearance in [bar.standardAppearance, bar.scrollEdgeAppearance].compactMap({ $0 }) {
-                appearance.stackedItemPositioning = .centered
-                appearance.stackedItemWidth = itemWidth
-                appearance.stackedItemSpacing = 0
+
+        // MARK: Drag to switch tabs (iOS 26 style)
+        private lazy var pan: UIPanGestureRecognizer = {
+            let gesture = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+            gesture.cancelsTouchesInView = false
+            gesture.delaysTouchesBegan = false
+            return gesture
+        }()
+        private var dragging = false
+        private var dragOffset: CGFloat = 0
+
+        override func didMoveToSuperview() {
+            super.didMoveToSuperview()
+            pan.view?.removeGestureRecognizer(pan)
+            superview?.addGestureRecognizer(pan)
+        }
+
+        private func tabButtons(in bar: UITabBar) -> [UIControl] {
+            bar.subviews.compactMap { $0 as? UIControl }
+                .filter { String(describing: type(of: $0)).contains("TabBarButton") && !$0.isHidden }
+                .sorted { $0.frame.minX < $1.frame.minX }
+        }
+
+        /// One lens width for every tab: as wide as the narrowest button allows while staying
+        /// centred on its button and inside the capsule, so edge tabs look like the middle ones.
+        private func lensWidth(track: CGRect, centers: [CGFloat], buttonWidth: CGFloat) -> CGFloat {
+            var width = buttonWidth - 4
+            for center in centers {
+                width = min(width, 2 * (center - track.minX), 2 * (track.maxX - center))
             }
-            let standard = bar.standardAppearance
-            bar.standardAppearance = standard
-            bar.scrollEdgeAppearance = standard
-            bar.setNeedsLayout()
+            return max(44, width)
+        }
+
+        private func geometry() -> (bar: UITabBar, buttons: [UIControl], centers: [CGFloat], track: CGRect, width: CGFloat)? {
+            guard let bar = superview as? UITabBar, !glass.frame.isEmpty else { return nil }
+            let buttons = tabButtons(in: bar)
+            guard !buttons.isEmpty else { return nil }
+            let frames = buttons.map { convert($0.frame, from: bar) }
+            let centers = frames.map { $0.midX }
+            let track = glass.frame.insetBy(dx: Self.lensInset, dy: Self.lensInset)
+            let minButton = frames.map { $0.width }.min() ?? 64
+            return (bar, buttons, centers, track, lensWidth(track: track, centers: centers, buttonWidth: minButton))
+        }
+
+        @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
+            guard let g = geometry(), g.buttons.indices.contains(selectedIndex) else { return }
+            let x = gesture.location(in: self).x
+            switch gesture.state {
+            case .began:
+                // Only start dragging when the finger is on the current lens.
+                guard lens.frame.insetBy(dx: -16, dy: -12).contains(gesture.location(in: self)) else {
+                    dragging = false
+                    return
+                }
+                dragging = true
+                dragOffset = lens.frame.midX - x
+                UIView.animate(withDuration: 0.2) { self.lens.transform = CGAffineTransform(scaleX: 1.08, y: 1.08) }
+            case .changed:
+                guard dragging else { return }
+                let center = min(max(x + dragOffset, g.track.minX + g.width / 2), g.track.maxX - g.width / 2)
+                lens.center = CGPoint(x: center, y: g.track.midY)
+            case .ended, .cancelled, .failed:
+                guard dragging else { return }
+                dragging = false
+                let center = lens.center.x
+                let nearest = g.centers.indices.min { abs(g.centers[$0] - center) < abs(g.centers[$1] - center) } ?? selectedIndex
+                UIView.animate(withDuration: 0.2) { self.lens.transform = .identity }
+                if nearest != selectedIndex, gesture.state == .ended {
+                    // Let UIKit/SwiftUI perform the selection exactly as a tap would.
+                    g.buttons[nearest].sendActions(for: .touchDown)
+                    g.buttons[nearest].sendActions(for: .touchUpInside)
+                    if let controller = g.bar.delegate as? UITabBarController, controller.selectedIndex != nearest,
+                       let items = g.bar.items, items.indices.contains(nearest) {
+                        g.bar.selectedItem = items[nearest]
+                        g.bar.delegate?.tabBar?(g.bar, didSelect: items[nearest])
+                    }
+                }
+                setNeedsLayout()
+            default:
+                break
+            }
         }
 
         override func layoutSubviews() {
@@ -272,34 +332,27 @@ struct TabBarGlassInstaller: UIViewRepresentable {
             glass.frame = CGRect(x: Self.sideInset, y: bounds.midY - height / 2,
                                  width: max(0, bounds.width - 2 * Self.sideInset), height: height)
             layer.shadowPath = GlassShape.capsule.path(in: glass.frame)
+            guard !dragging else { return }
 
-            guard let bar = superview as? UITabBar, !glass.frame.isEmpty else {
+            // iPadn: centre the lens on the real system button (not on a computed slot).
+            guard let g = geometry(), g.centers.indices.contains(selectedIndex) else {
                 lens.isHidden = true
                 return
             }
-            fitItems(in: bar)
-            // iPadn: place the lens by slot, not by the system button frame, so every tab
-            // (edges included) gets the same lens size and the same gap to the rim.
-            let count = max(1, bar.items?.count ?? 0)
-            guard (0..<count).contains(selectedIndex) else {
-                lens.isHidden = true
-                return
-            }
-            let track = glass.frame.insetBy(dx: Self.lensInset, dy: Self.lensInset)
-            let slot = track.width / CGFloat(count)
-            let target = CGRect(x: track.minX + slot * CGFloat(selectedIndex), y: track.minY,
-                                width: slot, height: track.height).integral
-            let animate = !lens.isHidden && !lens.frame.isEmpty && !UIAccessibility.isReduceMotionEnabled
+            // bounds + center (not frame) so this stays correct while the drag scale animates back.
+            let size = CGRect(x: 0, y: 0, width: g.width, height: g.track.height)
+            let center = CGPoint(x: g.centers[selectedIndex], y: g.track.midY)
+            let animate = !lens.isHidden && !lens.bounds.isEmpty && !UIAccessibility.isReduceMotionEnabled
                 && !IPadnGlassView.usesThinMaterial
             lens.isHidden = false
-            guard lens.frame != target else { return }
+            guard lens.bounds != size || lens.center != center else { return }
+            let apply = { self.lens.bounds = size; self.lens.center = center }
             if animate {
                 UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.78,
-                               initialSpringVelocity: 0.6, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                    self.lens.frame = target
-                }
+                               initialSpringVelocity: 0.6, options: [.beginFromCurrentState, .allowUserInteraction],
+                               animations: apply)
             } else {
-                UIView.performWithoutAnimation { self.lens.frame = target }
+                UIView.performWithoutAnimation(apply)
             }
         }
     }
