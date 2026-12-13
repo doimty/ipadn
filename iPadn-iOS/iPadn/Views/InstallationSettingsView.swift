@@ -436,8 +436,9 @@ private struct PairingGuideView: View {
             }
             .navigationTitle("在本机配对").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if pairing.phase.isActive {
-                    ToolbarItem(placement: .cancellationAction) {
+                // iOS 15: keep the ToolbarItem unconditional (Optional: ToolbarContent is iOS 16+).
+                ToolbarItem(placement: .cancellationAction) {
+                    if pairing.phase.isActive {
                         Button("取消配对", role: .destructive) {
                             pairing.cancel()
                             dismiss()

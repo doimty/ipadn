@@ -239,8 +239,11 @@ struct TabBarGlassInstaller: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            let height = min(56, max(0, bounds.height - 8))
-            glass.frame = CGRect(x: 12, y: 6, width: max(0, bounds.width - 24), height: height)
+            // iPadn: the capsule wraps icon + label with breathing room (iOS 26 proportions),
+            // so it grows past the 49pt item area: ~6pt above the bar and into the home-indicator inset.
+            let height = min(64, bounds.height + 14)
+            glass.frame = CGRect(x: 16, y: bounds.midY - height / 2,
+                                 width: max(0, bounds.width - 32), height: height)
             layer.shadowPath = GlassShape.capsule.path(in: glass.frame)
 
             guard let bar = superview as? UITabBar, !glass.frame.isEmpty else {
@@ -256,11 +259,11 @@ struct TabBarGlassInstaller: UIViewRepresentable {
             }
 
             let button = convert(buttons[selectedIndex].frame, from: bar)
-            let width = max(button.width - 8, 56)
-            // iPadn: keep the lens inside the capsule (bar item area is ~49pt, so the capsule is often < 56pt).
-            let lensHeight = max(0, glass.frame.height - 6)
-            let target = CGRect(x: button.midX - width / 2, y: glass.frame.midY - lensHeight / 2,
-                                width: width, height: lensHeight)
+            // iPadn: keep the lens inside the capsule with a 4pt inset on every side.
+            let track = glass.frame.insetBy(dx: 4, dy: 4)
+            let width = min(max(button.width - 4, 64), track.width)
+            let x = min(max(button.midX - width / 2, track.minX), track.maxX - width)
+            let target = CGRect(x: x, y: track.minY, width: width, height: track.height)
             let animate = !lens.isHidden && !lens.frame.isEmpty && !UIAccessibility.isReduceMotionEnabled
                 && !IPadnGlassView.usesThinMaterial
             lens.isHidden = false
