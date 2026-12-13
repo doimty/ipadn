@@ -23,6 +23,7 @@ iPadn 本身以 GPL-2.0-or-later 发布（见仓库根目录 `LICENSE`）。应�
 
 - [ipatool](https://github.com/majd/ipatool/tree/4484b55d366e177ae6c8c7358c61588712c572fad)（MIT）：StoreAgent 运行环境、Mach-O 加载器与 Apple 组件校验。本项目的调用层位于 `MacPKGBridge/bridge.go`。
 - [Unicorn TCI 分支](https://github.com/Naville/unicorn/tree/53471ef9cf480fab094bf13db3e5d2f9e2c30dc5)（GPL-2.0）：无 JIT 的 x86-64 解释器。分发包含该组件的 IPA 时须同时提供对应源码及许可证。
+  - iPadn iOS 15 修改（2026-12-13）：`unicorn_x86.js` 内嵌的 wasm 经 Binaryen 132 `wasm-opt --llvm-memory-copy-fill-lowering` 处理，把 `memory.copy`/`memory.fill` 降级为普通循环，以绕开 iOS 15 JavaScriptCore 的批量内存指令缺陷；JS 胶水代码未改动。
 
 Apple 的 StoreAgent 等运行文件不包含在仓库或 IPA 中，由应用在首次处理时从 Apple 官方软件更新服务器下载，并按 ipatool 固定的 SHA-256 校验后缓存在本机。
 
