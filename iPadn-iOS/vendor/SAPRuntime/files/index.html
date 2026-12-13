@@ -1,7 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>IPA Tool Runtime</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body><script src="./sap-signer.js"></script><script>
+<body><script>
+// iPadn: remember the first script/runtime error so a failed load (e.g. older WebKit) can be diagnosed.
+window.addEventListener('error', e => {
+  if (!window.__ipadnScriptError) {
+    const file = String(e.filename || '').split('/').pop();
+    window.__ipadnScriptError = String(e.message || 'error') + (file ? ' @' + file + ':' + e.lineno + ':' + e.colno : '');
+  }
+}, true);
+</script><script src="./sap-signer.js"></script><script>
 'use strict';
 // UI is rendered natively. Only fixed stage IDs cross the WebKit bridge.
 window.reportStage = index => {
