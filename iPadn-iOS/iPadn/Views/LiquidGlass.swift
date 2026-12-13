@@ -8,7 +8,15 @@ final class IPadnGlassView: UIView {
     private var tint: UIColor?
     private var interactive: Bool
     private var backend: UIView?
-    private let tintOverlay = UIView()
+    private lazy var overlay = UIView()
+    private lazy var tintLayer = CALayer()
+    private lazy var highlight = CAGradientLayer()
+    private lazy var rim = CAGradientLayer()
+    private lazy var rimMask = CAShapeLayer()
+
+    fileprivate static var usesThinMaterial: Bool {
+        ProcessInfo.processInfo.isLowPowerModeEnabled || UIAccessibility.isReduceTransparencyEnabled
+    }
 
     init(cornerRadius: CGFloat? = nil, capsule: Bool = false, tint: UIColor? = nil,
          interactive: Bool = false, component: GlassComponent = .buttons) {
@@ -22,8 +30,17 @@ final class IPadnGlassView: UIView {
         isUserInteractionEnabled = false
         clipsToBounds = true
         layer.cornerCurve = .continuous
-        tintOverlay.alpha = 0.12
-        addSubview(tintOverlay)
+        if #unavailable(iOS 26) {
+            overlay.isUserInteractionEnabled = false
+            addSubview(overlay)
+            overlay.layer.addSublayer(tintLayer)
+            overlay.layer.addSublayer(highlight)
+            rimMask.fillColor = nil
+            rimMask.strokeColor = UIColor.white.cgColor
+            rimMask.lineWidth = 1
+            rim.mask = rimMask
+            overlay.layer.addSublayer(rim)
+        }
 
         for name in [Notification.Name.NSProcessInfoPowerStateDidChange,
                      UIAccessibility.reduceTransparencyStatusDidChangeNotification] {
@@ -70,9 +87,12 @@ final class IPadnGlassView: UIView {
             }
             view = glass
         } else {
-            tintOverlay.backgroundColor = tint
-            if ProcessInfo.processInfo.isLowPowerModeEnabled || UIAccessibility.isReduceTransparencyEnabled {
+            if Self.usesThinMaterial {
                 view = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
+            } else if component == .tabBar,
+                      GlassCapabilities.current.selectBackend(for: .tabBar, config: .shared) != .privateBackdrop
+                        || !GlassCapabilities.current.isFilterAvailable("colorSaturate") {
+                view = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
             } else {
                 var config = GlassLensConfig()
                 config.shape = capsule ? .capsule : .roundedRect(cornerRadius: cornerRadius ?? 0)
@@ -81,10 +101,11 @@ final class IPadnGlassView: UIView {
                 if component == .tabBar {
                     config.theme = isDark ? .tabBarDark : .tabBarLight
                     config.blur = .tabBar
+                    config.highlight.maxAlpha = 0
                 } else {
                     config.theme = isDark ? .dark : .light
                 }
-                config.rim = .subtle
+                config.rim.intensity = 0
                 config.shadow = .none
                 view = GlassLensView(component: component, config: config)
             }
@@ -99,11 +120,48 @@ final class IPadnGlassView: UIView {
         super.layoutSubviews()
         layer.cornerRadius = capsule ? bounds.height / 2 : (cornerRadius ?? 0)
         backend?.frame = bounds
-        tintOverlay.frame = bounds
+        guard #unavailable(iOS 26), !bounds.isEmpty else { return }
+        if component == .tabBar, let glass = backend as? GlassLensView, window != nil {
+            // The backend initializes on first layout and uses the preset radius only when active.
+            glass.layoutIfNeeded()
+            if glass.currentBackendKind == .privateBackdrop {
+                glass.setHighlightProgress(1, animated: false)
+            }
+        }
+
+        let dark = traitCollection.userInterfaceStyle == .dark
+        let selection = component == .tabBar && interactive
+        let color: UIColor? = selection ? tintColor : tint
+        let shine: CGFloat = selection ? (dark ? 0.18 : 0.45) : (dark ? 0.12 : 0.35)
+        let rimTop: CGFloat = selection ? 0.9 : (dark ? 0.35 : 0.75)
+        overlay.frame = bounds
+        overlay.backgroundColor = UIColor.systemBackground.withAlphaComponent(dark ? 0.25 : 0.35)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tintLayer.frame = overlay.bounds
+        tintLayer.backgroundColor = color?.resolvedColor(with: traitCollection).cgColor
+        tintLayer.opacity = selection ? 0.10 : 0.12
+        highlight.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height / 2)
+        highlight.colors = [UIColor.white.withAlphaComponent(shine).cgColor,
+                            UIColor.white.withAlphaComponent(0).cgColor]
+        rim.frame = overlay.bounds
+        rim.colors = [UIColor.white.withAlphaComponent(rimTop).cgColor,
+                      UIColor.white.withAlphaComponent(dark ? 0.05 : 0.15).cgColor]
+        rimMask.frame = rim.bounds
+        rimMask.path = UIBezierPath(roundedRect: rim.bounds.insetBy(dx: 0.5, dy: 0.5),
+                                    cornerRadius: max(0, layer.cornerRadius - 0.5)).cgPath
+        CATransaction.commit()
+    }
+
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        if #unavailable(iOS 26) { setNeedsLayout() }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 26) { setNeedsLayout() }
         if traitCollection.userInterfaceStyle != previousTraitCollection?.userInterfaceStyle {
             (backend as? GlassLensView)?.updateTheme(isDark: traitCollection.userInterfaceStyle == .dark)
         }
@@ -144,6 +202,8 @@ extension View {
 }
 
 struct TabBarGlassInstaller: UIViewRepresentable {
+    let selectedIndex: Int
+
     func makeUIView(context: Context) -> Probe {
         let probe = Probe(frame: .zero)
         probe.isHidden = true
@@ -154,11 +214,76 @@ struct TabBarGlassInstaller: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: Probe, context: Context) {
-        uiView.installIfNeeded()
+        uiView.update(selectedIndex: selectedIndex)
+    }
+
+    private final class GlassContainer: UIView {
+        private let glass = IPadnGlassView(capsule: true, component: .tabBar)
+        private let lens = IPadnGlassView(capsule: true, interactive: true, component: .tabBar)
+        var selectedIndex = 0 {
+            didSet { setNeedsLayout() }
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            layer.shadowColor = UIColor.black.cgColor
+            layer.shadowOpacity = 0.12
+            layer.shadowRadius = 16
+            layer.shadowOffset = CGSize(width: 0, height: 6)
+            addSubview(glass)
+            addSubview(lens)
+        }
+
+        required init?(coder: NSCoder) { return nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let height = min(56, max(0, bounds.height - 8))
+            glass.frame = CGRect(x: 12, y: 6, width: max(0, bounds.width - 24), height: height)
+            layer.shadowPath = GlassShape.capsule.path(in: glass.frame)
+
+            guard let bar = superview as? UITabBar, !glass.frame.isEmpty else {
+                lens.isHidden = true
+                return
+            }
+            let buttons = bar.subviews.compactMap { $0 as? UIControl }
+                .filter { String(describing: type(of: $0)).contains("TabBarButton") }
+                .sorted { $0.frame.minX < $1.frame.minX }
+            guard buttons.indices.contains(selectedIndex), !buttons[selectedIndex].frame.isEmpty else {
+                lens.isHidden = true
+                return
+            }
+
+            let button = convert(buttons[selectedIndex].frame, from: bar)
+            let width = max(button.width - 8, 56)
+            // iPadn: keep the lens inside the capsule (bar item area is ~49pt, so the capsule is often < 56pt).
+            let lensHeight = max(0, glass.frame.height - 6)
+            let target = CGRect(x: button.midX - width / 2, y: glass.frame.midY - lensHeight / 2,
+                                width: width, height: lensHeight)
+            let animate = !lens.isHidden && !lens.frame.isEmpty && !UIAccessibility.isReduceMotionEnabled
+                && !IPadnGlassView.usesThinMaterial
+            lens.isHidden = false
+            guard lens.frame != target else { return }
+            if animate {
+                UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.78,
+                               initialSpringVelocity: 0.6, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                    self.lens.frame = target
+                }
+            } else {
+                UIView.performWithoutAnimation { self.lens.frame = target }
+            }
+        }
     }
 
     final class Probe: UIView {
         private static let glassTag = 0x6950474C
+        private var selectedIndex = 0
+
+        func update(selectedIndex: Int) {
+            self.selectedIndex = selectedIndex
+            installIfNeeded()
+        }
 
         override var intrinsicContentSize: CGSize { .zero }
 
@@ -191,40 +316,32 @@ struct TabBarGlassInstaller: UIViewRepresentable {
             return findTabs(in: controller.presentedViewController)
         }
 
-        func installIfNeeded() {
+        private func installIfNeeded() {
             guard #unavailable(iOS 26), window != nil, let bar = tabController()?.tabBar else { return }
-            if let glass = bar.viewWithTag(Self.glassTag) as? IPadnGlassView {
-                if bar.subviews.first !== glass { bar.sendSubviewToBack(glass) }
+            if let container = bar.viewWithTag(Self.glassTag) as? GlassContainer {
+                if bar.subviews.first !== container { bar.sendSubviewToBack(container) }
+                container.selectedIndex = selectedIndex
                 return
             }
 
             let appearance = bar.standardAppearance
             appearance.configureWithTransparentBackground()
+            appearance.shadowColor = .clear
+            appearance.shadowImage = nil
+            appearance.backgroundEffect = nil
             bar.standardAppearance = appearance
             bar.scrollEdgeAppearance = appearance
 
-            let glass = IPadnGlassView(component: .tabBar)
-            glass.tag = Self.glassTag
-            glass.translatesAutoresizingMaskIntoConstraints = false
-            bar.insertSubview(glass, at: 0)
-
-            let separator = UIView()
-            separator.backgroundColor = .separator
-            separator.translatesAutoresizingMaskIntoConstraints = false
-            glass.addSubview(separator)
-
-            // Extend by the live bottom inset so rotation and safe-area changes need no reinstall.
-            let bottomInset = bar.safeAreaLayoutGuide.bottomAnchor.anchorWithOffset(to: bar.bottomAnchor)
-            let extensionHeight = bar.bottomAnchor.anchorWithOffset(to: glass.bottomAnchor)
+            let container = GlassContainer(frame: .zero)
+            container.tag = Self.glassTag
+            container.selectedIndex = selectedIndex
+            container.translatesAutoresizingMaskIntoConstraints = false
+            bar.insertSubview(container, at: 0)
             NSLayoutConstraint.activate([
-                glass.topAnchor.constraint(equalTo: bar.topAnchor),
-                glass.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
-                glass.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
-                extensionHeight.constraint(equalTo: bottomInset),
-                separator.topAnchor.constraint(equalTo: glass.topAnchor),
-                separator.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
-                separator.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
-                separator.heightAnchor.constraint(equalToConstant: 0.5)
+                container.topAnchor.constraint(equalTo: bar.topAnchor),
+                container.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
+                container.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+                container.bottomAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.bottomAnchor)
             ])
         }
     }

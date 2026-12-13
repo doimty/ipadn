@@ -396,7 +396,7 @@ struct RootView: View {
                 .background {
                     // Explicit toolbar material can cover the installer's glass on iOS 16-18.
                     // Leave the native tab bar background in control on iOS 26 and later.
-                    TabBarGlassInstaller()
+                    TabBarGlassInstaller(selectedIndex: tabOrder.firstIndex(of: tabs.id) ?? 0)
                     TabReselectScroll(
                         selected: tabs.selection,
                         selectedID: tabs.id,

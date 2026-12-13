@@ -149,7 +149,7 @@ public struct BlurConfig {
     public static let subtle = BlurConfig(radius: 4.0, saturation: 1.1, brightness: 0.99)
     public static let strong = BlurConfig(radius: 10.0, saturation: 1.3, brightness: 0.95)
     /// Moderate blur on a solid tab bar background.
-    public static let tabBar = BlurConfig(radius: 6.0, saturation: 1.2, brightness: 1.0)
+    public static let tabBar = BlurConfig(radius: 20.0, saturation: 1.8, brightness: 1.0)
     /// Switch container - stronger blur for prominent glass effect during drag
     public static let switchContainer = BlurConfig(radius: 8.0, saturation: 1.25, brightness: 0.96)
     /// v0.3.13: Slider knob - minimal blur for crystal clear glass
