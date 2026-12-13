@@ -44,7 +44,9 @@ enum SAPRuntimeError: Error, LocalizedError, Equatable {
             text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
         }
         text = text.replacingOccurrences(of: "\n", with: " ")
-        return String(text.prefix(220))
+        // Keep the head (where it failed) and the tail (the wrapped emulator error).
+        guard text.count > 900 else { return text }
+        return String(text.prefix(360)) + " … " + String(text.suffix(520))
     }
 
     static func classify(_ error: Error, stage: Int) -> SAPRuntimeError {
