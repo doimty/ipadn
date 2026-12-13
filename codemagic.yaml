@@ -1,0 +1,47 @@
+# doimty/ipadn ios15/compat: unsigned IPA (standard build, no Mac PKG bridge / native install lib).
+workflows:
+  ipadn-ios15-unsigned:
+    name: iPadn iOS 15 unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Toolchain
+        script: xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
+      - name: Prepare
+        working_directory: iPadn-iOS
+        script: |
+          python3 scripts/assemble_runtime.py
+          python3 scripts/generate_project.py
+          xcodebuild -resolvePackageDependencies -project iPadn.xcodeproj -scheme iPadn
+      - name: Build
+        working_directory: iPadn-iOS
+        script: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project iPadn.xcodeproj -scheme iPadn -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO \
+            IPADN_MACPKG_LDFLAGS="" IPADN_NATIVE_LDFLAGS="" build 2>&1 | tee build/xcodebuild.log | grep -E "error:|warning: .*(deprecated|available)|BUILD" || true
+          status=${PIPESTATUS[0]}
+          grep -E "error:" build/xcodebuild.log | sort -u > build/errors.txt || true
+          echo "errors: $(wc -l < build/errors.txt)"
+          head -c 60000 build/errors.txt
+          exit $status
+      - name: Package
+        working_directory: iPadn-iOS
+        script: |
+          app=build/DerivedData/Build/Products/Release-iphoneos/iPadn.app
+          echo "--- load commands (weak = LC_LOAD_WEAK_DYLIB)"
+          otool -l "$app/iPadn" | grep -A2 -E "LC_LOAD_(WEAK_)?DYLIB" | grep -E "cmd|name" | paste - - | grep -E "Charts|ActivityKit|AppIntents|Translation|Symbols|WidgetKit|SwiftUI" || true
+          otool -l "$app/iPadn" | grep -A4 LC_BUILD_VERSION | head -6
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$app/Info.plist"
+          rm -rf build/Export && mkdir -p build/Export/Payload
+          cp -R "$app" build/Export/Payload/
+          (cd build/Export && zip -qry ../iPadn-ios15-unsigned.ipa Payload)
+          shasum -a 256 build/iPadn-ios15-unsigned.ipa; ls -l build/iPadn-ios15-unsigned.ipa
+    artifacts:
+      - iPadn-iOS/build/iPadn-ios15-unsigned.ipa
+      - iPadn-iOS/build/errors.txt
+      - iPadn-iOS/build/xcodebuild.log

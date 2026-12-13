@@ -2156,7 +2156,7 @@
 		653F00C218B171A375DB131B = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				CLANG_ENABLE_MODULES = YES;
@@ -2176,7 +2176,7 @@
 		C6E4775ECDD79062F35351BF = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				CLANG_ENABLE_MODULES = YES;
@@ -2240,6 +2240,16 @@
 					"$(inherited)",
 					"-weak_framework",
 					Translation,
+					"-weak_framework",
+					Symbols,
+					"-weak_framework",
+					Charts,
+					"-weak_framework",
+					ActivityKit,
+					"-weak_framework",
+					AppIntents,
+					"-weak_framework",
+					WidgetKit,
 					"$(IPADN_MACPKG_LDFLAGS)",
 					"$(IPADN_NATIVE_LDFLAGS)",
 				);
@@ -2289,6 +2299,16 @@
 					"$(inherited)",
 					"-weak_framework",
 					Translation,
+					"-weak_framework",
+					Symbols,
+					"-weak_framework",
+					Charts,
+					"-weak_framework",
+					ActivityKit,
+					"-weak_framework",
+					AppIntents,
+					"-weak_framework",
+					WidgetKit,
 					"$(IPADN_MACPKG_LDFLAGS)",
 					"$(IPADN_NATIVE_LDFLAGS)",
 				);
@@ -2676,6 +2696,7 @@
 				MARKETING_VERSION = 2.3.5;
 				CURRENT_PROJECT_VERSION = 41;
 				SKIP_INSTALL = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
@@ -2704,6 +2725,7 @@
 				MARKETING_VERSION = 2.3.5;
 				CURRENT_PROJECT_VERSION = 41;
 				SKIP_INSTALL = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
