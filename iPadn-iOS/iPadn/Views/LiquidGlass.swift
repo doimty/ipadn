@@ -237,6 +237,29 @@ struct TabBarGlassInstaller: UIViewRepresentable {
 
         required init?(coder: NSCoder) { return nil }
 
+        /// iPadn: pull the system items in from the bar edges so they sit evenly inside the capsule
+        /// instead of spreading across the full width (edge items used to touch the capsule rim).
+        private var fittedWidth: CGFloat = -1
+        private func fitItems(in bar: UITabBar) {
+            let count = max(1, bar.items?.count ?? 0)
+            let itemWidth = floor((glass.frame.width - 12) / CGFloat(count))
+            guard itemWidth > 0, abs(itemWidth - fittedWidth) > 0.5 else { return }
+            fittedWidth = itemWidth
+            bar.itemPositioning = .centered
+            bar.itemWidth = itemWidth
+            bar.itemSpacing = 0
+            // A UITabBarAppearance overrides the bar's own positioning properties.
+            for appearance in [bar.standardAppearance, bar.scrollEdgeAppearance].compactMap({ $0 }) {
+                appearance.stackedItemPositioning = .centered
+                appearance.stackedItemWidth = itemWidth
+                appearance.stackedItemSpacing = 0
+            }
+            let standard = bar.standardAppearance
+            bar.standardAppearance = standard
+            bar.scrollEdgeAppearance = standard
+            bar.setNeedsLayout()
+        }
+
         override func layoutSubviews() {
             super.layoutSubviews()
             // iPadn: the capsule wraps icon + label with breathing room (iOS 26 proportions),
@@ -250,6 +273,7 @@ struct TabBarGlassInstaller: UIViewRepresentable {
                 lens.isHidden = true
                 return
             }
+            fitItems(in: bar)
             let buttons = bar.subviews.compactMap { $0 as? UIControl }
                 .filter { String(describing: type(of: $0)).contains("TabBarButton") }
                 .sorted { $0.frame.minX < $1.frame.minX }
