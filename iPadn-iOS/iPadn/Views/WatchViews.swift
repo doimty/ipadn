@@ -79,8 +79,12 @@ struct PriceHistorySection: View {
                 if let low = record.history.map(\.price).min() {
                     LabeledContent("关注以来最低", value: WatchService.format(low, currency: record.currency))
                 }
-                PriceHistoryChart(record: record)
-                    .cardRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 20))
+                if #available(iOS 16, *) {
+                    PriceHistoryChart(record: record)
+                        .cardRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 20))
+                } else {
+                    PriceHistorySparkline(history: record.history)
+                }
             } else {
                 Text("从 \(record.started.formatted(date: .abbreviated, time: .omitted)) 开始记录，价格有变化后会在这里显示走势。")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -141,6 +145,35 @@ private struct TargetPriceRow: View {
     }
 }
 
+private struct PriceHistorySparkline: View {
+    let history: [PricePoint]
+    var body: some View {
+        GeometryReader { proxy in
+            Path { path in
+                guard let first = history.first, let last = history.last else { return }
+                let duration = max(max(Date(), last.date).timeIntervalSince(first.date), 1)
+                let peak = history.map(\.price).max() ?? 0
+                let upper = peak > 0 ? peak * 1.12 : 10
+                let size = proxy.size
+                func y(_ price: Double) -> CGFloat { size.height * CGFloat(1 - price / upper) }
+                var previousY = y(first.price)
+                path.move(to: CGPoint(x: 0, y: previousY))
+                for point in history.dropFirst() {
+                    let x = size.width * CGFloat(point.date.timeIntervalSince(first.date) / duration)
+                    path.addLine(to: CGPoint(x: x, y: previousY))
+                    previousY = y(point.price)
+                    path.addLine(to: CGPoint(x: x, y: previousY))
+                }
+                path.addLine(to: CGPoint(x: size.width, y: previousY))
+            }
+            .stroke(Color.accentColor, lineWidth: 2)
+        }
+        .frame(height: 80)
+        .accessibilityLabel("价格走势")
+    }
+}
+
+@available(iOS 16.0, *)
 struct PriceHistoryChart: View {
     let record: WatchRecord
     var body: some View {

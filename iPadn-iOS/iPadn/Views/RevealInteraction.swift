@@ -750,6 +750,22 @@ private struct RevealPreviewShape: Shape {
     }
 }
 
+private extension View {
+    @ViewBuilder func compatAccessibilityActions(_ actions: [RevealAction], perform: @escaping (RevealAction) -> Void) -> some View {
+        if #available(iOS 16, *) {
+            accessibilityActions {
+                ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
+                    Button(item.title) { perform(item) }
+                }
+            }
+        } else {
+            actions.reduce(AnyView(self)) { view, item in
+                AnyView(view.accessibilityAction(named: Text(item.title)) { perform(item) })
+            }
+        }
+    }
+}
+
 private struct RevealDeleteModifier: ViewModifier {
     let id: String
     let enabled: Bool
@@ -932,11 +948,7 @@ private struct RevealDeleteModifier: ViewModifier {
                 RevealCoordinator.shared.clear(id, immediately: true)
                 driver.close(immediately: true)
             }
-            .accessibilityActions {
-                ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
-                    Button(item.title) { if enabled { commit(item) } }
-                }
-            }
+            .compatAccessibilityActions(actions, perform: commit)
     }
     private func actionButton(_ item: RevealAction, frame: RevealDriver.ButtonFrame) -> some View {
         Button(role: item.role) { commit(item) } label: {

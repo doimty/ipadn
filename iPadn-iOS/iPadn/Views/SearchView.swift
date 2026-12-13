@@ -287,7 +287,7 @@ struct AccountAvatar: View {
                 Text(initials)
                     .font(.system(size: size * 0.45, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
-                    .contentTransition(.opacity)
+                    .compatContentTransitionOpacity()
             }
         }
         .frame(width: size, height: size)

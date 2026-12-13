@@ -20,11 +20,12 @@ workflows:
         script: |
           set -o pipefail
           mkdir -p build
+          status=0
           xcodebuild -project iPadn.xcodeproj -scheme iPadn -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO \
-            IPADN_MACPKG_LDFLAGS="" IPADN_NATIVE_LDFLAGS="" build 2>&1 | tee build/xcodebuild.log | grep -E "error:|warning: .*(deprecated|available)|BUILD" || true
-          status=${PIPESTATUS[0]}
+            IPADN_MACPKG_LDFLAGS="" IPADN_NATIVE_LDFLAGS="" build > build/xcodebuild.log 2>&1 || status=$?
+          grep -E "BUILD (SUCCEEDED|FAILED)" build/xcodebuild.log || true
           grep -E "error:" build/xcodebuild.log | sort -u > build/errors.txt || true
           echo "errors: $(wc -l < build/errors.txt)"
           head -c 60000 build/errors.txt

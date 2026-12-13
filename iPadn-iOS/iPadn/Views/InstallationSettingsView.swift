@@ -158,7 +158,7 @@ struct InstallationSettingsView: View {
             .compatibleOnChange(of: scenePhase) { phase in if phase != .active, working == .profile { working = nil } }
             .sheet(isPresented: $showingPairingGuide) {
                 PairingGuideView(pairing: pairing)
-                    .presentationDetents([.medium, .large])
+                    .compatPresentationDetents([.medium, .large])
                     .interactiveDismissDisabled(pairing.phase.isActive)
             }
             .compatibleOnChange(of: pairing.phase) { phase in
@@ -202,7 +202,7 @@ struct InstallationSettingsView: View {
                             ToolbarItem(placement: .cancellationAction) { Button("取消") { certificateData = nil; password = ""; issue = nil } }
                             ToolbarItem(placement: .confirmationAction) { Button("导入") { saveCertificate() } }
                         }
-                }.presentationDetents([.medium, .large])
+                }.compatPresentationDetents([.medium, .large])
             }
             .actionConfirmation(isPresented: $removingPairingFile, title: "移除配对文件？", message: "之后使用原生安装需要重新导入。", confirmTitle: "移除", destructive: true) {
                 do { try NativeInstaller.removePairingFile(); hasPairingFile = NativeInstaller.hasPairingFile; store.infoMessage = AppText.text("配对文件已移除。") }

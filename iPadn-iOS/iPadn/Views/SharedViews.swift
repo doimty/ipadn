@@ -340,7 +340,7 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if sizeClass == .regular {
+            if #available(iOS 16, *), sizeClass == .regular {
                 NavigationSplitView {
                     List(selection: sidebarSelectionBinding) {
                         Section {
@@ -351,7 +351,7 @@ struct RootView: View {
                             }
                         }
 
-                    }.navigationTitle("iPadn").navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
+                    }.navigationTitle("iPadn").compatNavigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
                 } detail: {
                     // Mount only the active section's NavigationStack inside NavigationSplitView's
                     // detail column. Stacking sibling NavigationStacks in a ZStack causes SwiftUI
@@ -393,8 +393,8 @@ struct RootView: View {
                         .badge(store.appUpdate != nil ? 1 : 0)
                         .tag(TabID.accounts)
                 }
-                .toolbarBackground(.visible, for: .tabBar)
-                .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+                .compatToolbarBackground(.visible, for: .tabBar)
+                .compatToolbarBackground(.ultraThinMaterial, for: .tabBar)
                 .background {
                     TabReselectScroll(
                         selected: tabs.selection,
@@ -800,7 +800,7 @@ private struct RootNoticeOverlay: View {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                                 Text(message).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                                     .fixedSize(horizontal: false, vertical: true)
-                                    .contentTransition(.opacity)
+                                    .compatContentTransitionOpacity()
                             }
                             .padding(.horizontal, 18).padding(.vertical, 11).frame(minHeight: 44)
                         }
@@ -1444,7 +1444,7 @@ private struct SheetNoticeOverlay: View {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                         Text(message).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .contentTransition(.opacity)
+                            .compatContentTransitionOpacity()
                     }
                     .padding(.horizontal, 18).padding(.vertical, 11).frame(minHeight: 44)
                 }
