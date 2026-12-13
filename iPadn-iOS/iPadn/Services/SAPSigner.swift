@@ -33,6 +33,20 @@ enum SAPRuntimeError: Error, LocalizedError, Equatable {
         }
     }
 
+    /// iPadn: a short, credential-free form of the JavaScript error for the diagnostics log.
+    /// URLs are cut to their last path component; only runtime-start failures reach this.
+    static func sanitizedDetail(_ error: Error) -> String? {
+        let ns = error as NSError
+        guard let raw = (ns.userInfo["WKJavaScriptExceptionMessage"] as? String) ?? Optional(ns.localizedDescription),
+              !raw.isEmpty else { return nil }
+        var text = raw
+        if let regex = try? NSRegularExpression(pattern: "[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s)\"']*/") {
+            text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        }
+        text = text.replacingOccurrences(of: "\n", with: " ")
+        return String(text.prefix(220))
+    }
+
     static func classify(_ error: Error, stage: Int) -> SAPRuntimeError {
         if let existing = error as? SAPRuntimeError { return existing }
         let ns = error as NSError
@@ -45,9 +59,9 @@ enum SAPRuntimeError: Error, LocalizedError, Equatable {
         else if raw.contains("sap setup request failed") { token = "setup-http" }
         else if raw.contains("load sap wasm failed") { token = "wasm-fetch" }
         else if raw.contains("sap wasm initialization timed out") { token = "wasm-timeout" }
+        else if raw.contains("load script failed") { token = "script-load" }
         else if raw.contains("unicorn") { token = "unicorn" }
         else if raw.contains("go wasm runtime") { token = "go-runtime" }
-        else if raw.contains("load script failed") { token = "script-load" }
         else if raw.contains("out of memory") || raw.contains("wasm memory") || raw.contains("heap") { token = "oom" }
         else if raw.contains("compileerror") || raw.contains("linkerror") || raw.contains("webassembly") { token = "wasm-runtime" }
         else if raw.contains("typeerror") { token = "js-type" }
@@ -369,6 +383,7 @@ final class SAPSigner: NSObject, ObservableObject, WKNavigationDelegate, WKScrip
                 }
                 let classified = SAPRuntimeError.classify(error, stage: stageIndex)
                 InstallLog.shared.add("sap: " + classified.diagnosticCode)
+                if let detail = SAPRuntimeError.sanitizedDetail(error) { InstallLog.shared.add("sap-detail: " + detail) }
                 throw classified
             }
             try checkActive(id)

@@ -122,8 +122,11 @@
         finally { logger(JSON.stringify({ event: "stageEnd", stage, durationMs: performance.now() - at })); }
       };
       if (typeof root.MUnicorn !== "function") await timed("runtime.unicorn.script", () => loadScript(unicornURL));
-      if (typeof root.MUnicorn !== "function") throw new Error("Unicorn.js factory is unavailable");
-      root.unicornModule = await timed("runtime.unicorn.instantiate", () => root.MUnicorn());
+      if (typeof root.MUnicorn !== "function") throw new Error("Unicorn.js factory is unavailable (" + (root.__ipadnScriptError || "no script error") + ")");
+      root.unicornModule = await timed("runtime.unicorn.instantiate", async () => {
+        try { return await root.MUnicorn(); }
+        catch (error) { throw new Error("Unicorn.js instantiate failed: " + (error && error.name) + ": " + (error && error.message)); }
+      });
       if (!root.unicornModule) throw new Error("Unicorn.js initialization failed");
 
       installShimBridge();
@@ -725,7 +728,7 @@
   async function createStoreRuntime(identifier, initialFiles, options) {
     const unicornURL = (options && options.unicornURL) || new URL("unicorn_x86.js", SCRIPT_BASE_URL).href;
     if (typeof root.MUnicorn !== "function") await loadScript(unicornURL);
-    if (typeof root.MUnicorn !== "function") throw new Error("Unicorn runtime factory is unavailable");
+    if (typeof root.MUnicorn !== "function") throw new Error("Unicorn runtime factory is unavailable (" + (root.__ipadnScriptError || "no script error") + ")");
 
     const { coreBytes, sscBytes } = await fetchStoreLibraries(options);
     const mod = await root.MUnicorn();
