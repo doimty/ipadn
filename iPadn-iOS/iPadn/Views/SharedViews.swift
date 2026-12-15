@@ -393,9 +393,10 @@ struct RootView: View {
                         .badge(store.appUpdate != nil ? 1 : 0)
                         .tag(TabID.accounts)
                 }
-                .compatToolbarBackground(.visible, for: .tabBar)
-                .compatToolbarBackground(.ultraThinMaterial, for: .tabBar)
                 .background {
+                    // Explicit toolbar material can cover the installer's glass on iOS 16-18.
+                    // Leave the native tab bar background in control on iOS 26 and later.
+                    TabBarGlassInstaller(selectedIndex: tabOrder.firstIndex(of: tabs.id) ?? 0)
                     TabReselectScroll(
                         selected: tabs.selection,
                         selectedID: tabs.id,
